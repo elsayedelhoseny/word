@@ -1,0 +1,79 @@
+# ========================= #
+# ==== Futter Workflow ==== # 
+# ========================= #
+
+name: Production 
+
+# ==> trigger <== #  
+on:
+  push: 
+    branches: 
+      - latestFlutterVersionNewTemp 
+
+# ==> jobs <== #  
+jobs: 
+  build: 
+    runs-on: ubuntu-latest
+    steps:  
+      - name: Move Workload To Vm 
+        uses: actions/checkout@v3 
+
+      - name: Setup Java  
+        uses: actions/setup-java@v1
+        with: 
+          java-version: '21.x'
+
+      - name: Setup Flutter 
+        uses: subosito/flutter-action@v2
+        with: 
+          channel: stable
+          flutter-version: 3.35.x
+            
+      - name: Cache Flutter dependencies 
+        uses: actions/cache@v3
+        with: 
+            path: | 
+                ~/.pub-cache
+                ~/.gradle
+            key: ${{ runner.os }}-flutter-${{ hashFiles('pubspec.loc') }}
+            restore-keys: | 
+                ${{ runner.os }}-flutter-
+                
+      - name: show flutter version
+        run: flutter --version  
+
+      - name: clean project 
+        run: flutter clean 
+
+      - name: install packages 
+        run: flutter pub get 
+      
+      - name: build apk 
+        run: flutter build apk 
+
+      - name: upload artifact 
+        uses: actions/upload-artifact@v4
+        with: 
+            name: release-apk 
+            path: build/app/outputs/apk/release/app-release.apk
+
+#  sendAPK: 
+#    needs: build
+#    if: success()
+#    runs-on: ubuntu-latest 
+#    steps: 
+#      - name: Download artifact 
+#        uses: actions/download-artifact@v4 
+#        with: 
+#          name: release-apk 
+#          path: ./apk 
+#      
+#      - name: Send APK to Telegram 
+#        run: | 
+#          curl -F document=@./apk/release-apk \
+#               -F chat_id=${{ secrets.TELE_CHAT_ID }} \
+#               -F caption="New Prodcution Build is Ready"\
+#               -F disable_notification=true \
+#               https://api.telegram.org/bots${{ secrets.TELE_BOT_TOKEN}}/sendDocument
+              
+
